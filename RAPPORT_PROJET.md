@@ -1,55 +1,64 @@
-# Student Insights
-## Analyse et segmentation des étudiants avec l'algorithme K-Means
+# RAPPORT DE MINI-PROJET DATA MINING
 
-**Mini-projet Data Mining – 3ème année Cycle Ingénieur en Téléinformatique**
+# Student Insights — Segmentation des profils étudiants avec K-Means et les algorithmes de clustering
+**Nom:** Siwar Ben Othmen
+**Niveau :** 3ème année DNI  
+**Année universitaire :** 2026  
+**Module :** Data Mining
 
 ---
 
 ## 1. Introduction
 
-L'analyse des données éducatives permet de mieux comprendre les comportements et les performances des étudiants. Grâce aux techniques de Data Mining, il est possible d'identifier des groupes d'étudiants présentant des caractéristiques similaires.
+Le Data Mining est un domaine qui permet d'extraire des informations utiles à partir de grandes quantités de données. Il aide à découvrir des relations, des tendances et des groupes qui ne sont pas toujours visibles directement.
 
-Dans ce projet, nous proposons **Student Insights**, une application d'analyse et de segmentation des étudiants basée sur l'algorithme de clustering K-Means.
+Dans le domaine de l'éducation, l'analyse des données des étudiants peut permettre de mieux comprendre leurs caractéristiques scolaires et personnelles.
 
-L'objectif est de regrouper les étudiants selon plusieurs critères liés à leur parcours scolaire, leurs habitudes de travail et leurs résultats académiques, afin de dégager des profils différents.
+Dans le cadre de ce mini-projet, nous avons développé une application appelée **Student Insights**. Elle utilise des techniques de clustering pour segmenter les étudiants selon leurs caractéristiques et comparer les résultats de plusieurs algorithmes.
 
-## 2. Problématique
+L'application est développée en Python avec Streamlit et utilise deux datasets : les performances des étudiants en mathématiques et en portugais.
 
-Les établissements scolaires disposent de nombreuses informations sur les étudiants, mais ces données ne sont pas toujours exploitées pour identifier des profils similaires.
+## 2. Objectifs du projet
 
-La problématique de notre projet est donc :
+Les principaux objectifs de ce projet sont :
 
-**Comment utiliser les techniques de Data Mining pour analyser les données des étudiants et identifier automatiquement des groupes ayant des caractéristiques académiques similaires ?**
+- Explorer et analyser les données des étudiants.
+- Préparer les données avant leur utilisation.
+- Appliquer plusieurs algorithmes de clustering.
+- Comparer les résultats des algorithmes.
+- Identifier différents profils d'étudiants.
+- Visualiser les groupes obtenus.
+- Présenter les résultats dans une interface interactive.
+- Permettre le téléchargement des résultats au format CSV.
 
-## 3. Objectifs du projet
+L'objectif principal est de réaliser une segmentation exploratoire et non de prédire automatiquement la réussite ou l'échec d'un étudiant.
 
-Les principaux objectifs sont :
+## 3. Présentation des datasets
 
-- Explorer et comprendre un jeu de données éducatives.
-- Préparer les données pour leur exploitation.
-- Appliquer l'algorithme K-Means.
-- Identifier différents groupes d'étudiants.
-- Évaluer la qualité de la segmentation.
-- Visualiser et interpréter les résultats dans une interface interactive.
+### 3.1 Source des données
 
-## 4. Jeu de données
+Les données utilisées proviennent du dataset **Student Performance**, publié par l'Université de Californie à Irvine (UCI Machine Learning Repository).
 
-Nous utilisons le jeu de données **Student Performance**, provenant de l'UCI Machine Learning Repository.
+Source : https://archive.ics.uci.edu/dataset/320/student+performance
 
-Il contient des informations sur les performances scolaires d'étudiants du secondaire au Portugal.
+Ce dataset contient des informations sur les étudiants, leurs habitudes, leur environnement familial et leurs résultats scolaires.
 
-Pour notre étude, nous utilisons le fichier `student-mat.csv`, relatif aux performances en mathématiques.
+### 3.2 Les deux fichiers utilisés
 
-**Caractéristiques du jeu de données :**
+Nous avons utilisé deux fichiers CSV :
 
-- Nombre d'étudiants : 395.
-- Nombre de variables initiales : 33.
-- Type de données : numériques et catégorielles.
-- Variable de résultat final : `G3`.
+| Dataset | Fichier | Nombre d'étudiants |
+|---|---|---:|
+| Mathématiques | student-mat.csv | 395 |
+| Portugais | student-por.csv | 649 |
 
-Les variables exploitées pour la segmentation sont notamment :
+Chaque fichier contient 33 variables décrivant les caractéristiques des étudiants.
 
-| Variable | Description |
+### 3.3 Variables sélectionnées
+
+Pour réaliser le clustering, nous avons sélectionné 12 variables numériques :
+
+| Variable | Signification |
 |---|---|
 | age | Âge de l'étudiant |
 | Medu | Niveau d'éducation de la mère |
@@ -64,193 +73,330 @@ Les variables exploitées pour la segmentation sont notamment :
 | freetime | Temps libre |
 | goout | Fréquence des sorties |
 
-## 5. Méthodologie
+Ces variables ont été choisies pour représenter différents aspects du profil scolaire et personnel des étudiants.
 
-Notre travail suit plusieurs étapes.
+## 4. Prétraitement des données
 
-### 5.1. Chargement des données
+Avant d'appliquer les algorithmes, les données doivent être préparées afin d'améliorer la qualité de l'analyse.
 
-Les données sont chargées à partir du fichier CSV avec la bibliothèque Pandas.
+Le prétraitement est réalisé dans le fichier `app.py`.
 
-### 5.2. Prétraitement
+### 4.1 Sélection des variables
 
-Avant d'appliquer l'algorithme, nous préparons les données :
+Nous avons sélectionné les 12 variables numériques définies précédemment.
 
-- Sélection des variables pertinentes.
-- Conversion des variables en valeurs numériques.
-- Traitement des valeurs manquantes par remplacement avec la médiane.
-- Normalisation des données avec `StandardScaler`.
+Cette étape permet de conserver uniquement les informations utilisées pour la segmentation.
 
-La normalisation est importante car les variables n'ont pas toutes les mêmes échelles.
+### 4.2 Conversion des données
 
-### 5.3. Application de K-Means
+Les variables sont converties en valeurs numériques avec `pd.to_numeric()`.
 
-Nous utilisons l'algorithme K-Means, une méthode de clustering non supervisée.
+Les valeurs qui ne peuvent pas être converties deviennent des valeurs manquantes.
 
-Son principe consiste à répartir les observations en K groupes en minimisant les distances entre les observations et le centre de leur cluster.
+### 4.3 Gestion des valeurs manquantes
 
-Nous avons choisi d'étudier plusieurs valeurs de K, de 2 à 10, afin de comparer les résultats.
+Nous utilisons `SimpleImputer` avec la stratégie `median`.
 
-Pour notre segmentation finale, nous avons retenu **K = 3**, afin d'obtenir trois profils d'étudiants faciles à interpréter.
+Les valeurs manquantes sont remplacées par la médiane de chaque variable.
 
-## 6. Évaluation du modèle
+Cette méthode permet de conserver les observations au lieu de supprimer directement les lignes incomplètes.
 
-Pour évaluer la qualité de notre segmentation, nous avons utilisé plusieurs indicateurs.
+### 4.4 Standardisation
 
-### 6.1. Méthode du coude (Elbow Method)
+Nous utilisons `StandardScaler` pour standardiser les variables.
 
-La méthode du coude permet d'étudier l'évolution de l'inertie en fonction du nombre de clusters.
+Cette étape est importante parce que les variables ne possèdent pas toutes la même échelle.
 
-L'inertie mesure la somme des distances au carré entre les observations et les centres de leurs clusters.
+La standardisation transforme les données afin que les variables aient une moyenne proche de 0 et un écart-type proche de 1.
 
-Une diminution de l'inertie est attendue lorsque le nombre de clusters augmente.
+Ainsi, les variables ayant des valeurs plus grandes ne dominent pas automatiquement le calcul des distances.
 
-### 6.2. Silhouette Score
+## 5. Les algorithmes de clustering utilisés
 
-Le Silhouette Score mesure la cohésion des groupes et leur séparation.
+Dans ce projet, nous avons choisi trois algorithmes de clustering afin de comparer différentes méthodes de segmentation.
 
-Sa valeur est comprise entre -1 et 1. Une valeur élevée indique généralement une meilleure séparation des clusters.
+### 5.1 K-Means
 
-Résultats obtenus :
+K-Means est un algorithme de clustering qui permet de diviser les données en un nombre défini de groupes appelés clusters.
 
-| Nombre de clusters (K) | Silhouette Score |
-|---:|---:|
-| 2 | 0,1575 |
-| 3 | 0,1139 |
-| 4 | 0,1208 |
-| 5 | 0,1194 |
-| 6 | 0,1107 |
-| 7 | 0,1140 |
-| 8 | 0,1087 |
-| 9 | 0,1120 |
-| 10 | 0,1010 |
+Son fonctionnement :
 
-Le meilleur score parmi les valeurs testées est obtenu pour K = 2.
+1. Choisir le nombre de clusters K.
+2. Initialiser les centroïdes.
+3. Affecter chaque étudiant au centroïde le plus proche.
+4. Recalculer les centroïdes.
+5. Répéter les étapes jusqu'à stabilisation.
 
-Cependant, nous avons conservé K = 3 pour l'analyse finale afin d'étudier trois profils d'étudiants distincts. Il faut noter que les scores obtenus restent relativement faibles, ce qui indique une séparation limitée entre les groupes.
+Dans notre application, le nombre de clusters est configurable entre 2 et 8.
 
-### 6.3. Davies-Bouldin Score
+La valeur initiale utilisée est K = 3.
 
-Le Davies-Bouldin Score mesure la similarité entre les clusters. Une valeur plus faible indique généralement une meilleure séparation.
+Paramètres utilisés :
+- `n_clusters = k`
+- `random_state = 42`
+- `n_init = 10`
 
-Pour notre modèle avec K = 3, nous obtenons :
+### 5.2 Agglomerative Clustering
 
-**Davies-Bouldin Score = 2,3489**
+Agglomerative Clustering est un algorithme de clustering hiérarchique.
 
-Cette valeur confirme que les clusters présentent une séparation perfectible.
+Son fonctionnement :
 
-### 6.4. Résumé de l'évaluation
+1. Chaque étudiant commence dans un cluster individuel.
+2. L'algorithme recherche les groupes les plus proches.
+3. Il fusionne progressivement les groupes.
+4. Il continue jusqu'à obtenir le nombre de clusters demandé.
 
-| Indicateur | Résultat pour K = 3 |
-|---|---:|
-| Nombre d'étudiants | 395 |
-| Nombre de clusters | 3 |
-| Silhouette Score | 0,1139 |
-| Davies-Bouldin Score | 2,3489 |
+Dans notre application, le nombre de clusters est également configurable.
 
-## 7. Résultats et interprétation
+Cet algorithme permet de comparer une approche hiérarchique avec K-Means.
 
-Après l'application de K-Means avec trois clusters, nous obtenons la répartition suivante :
+### 5.3 DBSCAN
 
-| Cluster | Effectif | Pourcentage | Moyenne de G3 |
-|---|---:|---:|---:|
-| Cluster 0 | 172 | 43,5 % | 10,23 |
-| Cluster 1 | 145 | 36,7 % | 14,02 |
-| Cluster 2 | 78 | 19,7 % | 4,12 |
-| **Total** | **395** | **100 %** | — |
+DBSCAN est un algorithme de clustering basé sur la densité des données.
 
-### Interprétation des groupes
+Contrairement à K-Means, il ne nécessite pas de fixer directement le nombre de clusters.
 
-**Cluster 0 – Résultats intermédiaires**
+Son fonctionnement :
 
-Ce groupe contient 172 étudiants, avec une moyenne finale de 10,23/20. Il représente le groupe le plus important.
+1. Identifier les zones contenant suffisamment de points proches.
+2. Former des groupes à partir de ces zones denses.
+3. Identifier les points isolés ou considérés comme du bruit.
 
-**Cluster 1 – Résultats élevés**
+Les principaux paramètres sont :
 
-Ce groupe contient 145 étudiants, avec une moyenne finale de 14,02/20. Il correspond au groupe ayant les meilleurs résultats moyens.
+- `eps` : distance maximale entre deux points pour considérer leur proximité.
+- `min_samples` : nombre minimal de points nécessaires pour former une zone dense.
 
-**Cluster 2 – Profil à accompagner**
+Dans notre application, ces paramètres sont modifiables depuis la barre latérale.
 
-Ce groupe contient 78 étudiants, avec une moyenne finale de 4,12/20. Ces étudiants présentent des résultats moyens plus faibles et pourraient nécessiter un accompagnement pédagogique supplémentaire.
+## 6. Évaluation et comparaison des algorithmes
 
-Ces interprétations sont indicatives et reposent principalement sur la moyenne de la note finale G3. Elles ne constituent pas des diagnostics individuels.
+Pour comparer les résultats des algorithmes, nous utilisons deux métriques principales.
 
-## 8. Outils et technologies utilisés
+### 6.1 Score Silhouette
 
-| Outil / Bibliothèque | Utilisation |
+Le score Silhouette permet d'évaluer la qualité de la séparation des clusters.
+
+Il varie généralement entre -1 et 1.
+
+- Une valeur proche de 1 indique des groupes bien séparés.
+- Une valeur proche de 0 indique des groupes qui se chevauchent.
+- Une valeur négative peut indiquer des observations mal affectées.
+
+Un score plus élevé est généralement préférable.
+
+### 6.2 Davies-Bouldin Index
+
+Cet indice mesure la similarité entre les clusters.
+
+- Une valeur faible indique généralement une meilleure séparation.
+- Une valeur élevée indique des groupes plus similaires ou moins bien séparés.
+
+Il est donc préférable d'obtenir une valeur faible.
+
+### 6.3 Nombre de clusters et points de bruit
+
+L'application affiche également :
+
+- Le nombre de clusters détectés.
+- Le nombre de points de bruit identifiés par DBSCAN.
+
+Pour DBSCAN, les points considérés comme du bruit sont exclus du calcul des deux métriques de qualité.
+
+Si l'algorithme ne détecte pas suffisamment de clusters, les métriques peuvent être indisponibles.
+
+### 6.4 Tableau comparatif
+
+Les résultats sont calculés automatiquement par l'application pour les deux datasets.
+
+| Algorithme | Mathématiques | Portugais |
+|---|---|---|
+| K-Means | Résultat calculé par l'application | Résultat calculé par l'application |
+| Agglomerative | Résultat calculé par l'application | Résultat calculé par l'application |
+| DBSCAN | Résultat calculé par l'application | Résultat calculé par l'application |
+
+Les valeurs exactes de Silhouette, Davies-Bouldin, du nombre de clusters et des points de bruit sont affichées dans l'interface après l'exécution.
+
+Il faut les relever à partir de l'exécution finale pour effectuer une comparaison numérique fiable.
+
+## 7. Visualisation des résultats
+
+Plusieurs visualisations ont été intégrées pour faciliter l'interprétation des résultats.
+
+### 7.1 Visualisation PCA en 2D
+
+Nous utilisons PCA (Principal Component Analysis), ou Analyse en Composantes Principales.
+
+La PCA réduit les données à deux dimensions afin de faciliter leur représentation graphique.
+
+Chaque point représente un étudiant et sa couleur indique le cluster auquel il appartient.
+
+**Remarque :** la PCA est utilisée uniquement pour visualiser les données. Les algorithmes de clustering sont appliqués sur les données standardisées originales.
+
+### 7.2 Distribution des clusters
+
+Des graphiques en barres permettent d'afficher le nombre d'étudiants appartenant à chaque cluster.
+
+Cette représentation permet d'observer la répartition des étudiants entre les différents groupes.
+
+### 7.3 Analyse des notes finales
+
+Nous utilisons des histogrammes pour visualiser la distribution des notes finales G3.
+
+Cette analyse permet d'observer les différentes valeurs des notes dans les deux datasets.
+
+### 7.4 Comparaison des performances par cluster
+
+Des Boxplots permettent de comparer les notes finales G3 entre les clusters.
+
+Ils facilitent l'observation de la médiane, de la dispersion et des valeurs extrêmes des notes dans chaque groupe.
+
+## 8. Interprétation des profils étudiants
+
+L'application génère un tableau présentant les caractéristiques moyennes des étudiants dans chaque cluster.
+
+Les variables analysées comprennent notamment :
+
+- L'âge.
+- Le niveau d'éducation des parents.
+- Le temps d'étude.
+- Les échecs précédents.
+- Les absences.
+- Les notes G1, G2 et G3.
+- La santé et les habitudes personnelles.
+
+Ces informations permettent de décrire les caractéristiques des groupes obtenus.
+
+Par exemple, un cluster peut présenter une moyenne de notes finales plus élevée qu'un autre, tandis qu'un autre groupe peut présenter davantage d'absences.
+
+Les identifiants des clusters sont attribués automatiquement par les algorithmes. Ils ne représentent pas directement un classement de réussite.
+
+L'interprétation doit donc se baser sur les valeurs moyennes et les distributions observées.
+
+## 9. Développement de l'application
+
+### 9.1 Technologies utilisées
+
+| Technologie | Rôle |
 |---|---|
 | Python | Langage de programmation |
 | Pandas | Manipulation des données |
 | NumPy | Calcul numérique |
-| Scikit-learn | Normalisation, K-Means et évaluation |
-| Matplotlib | Création des graphiques |
-| Seaborn | Visualisation des données |
-| Streamlit | Développement de l'interface interactive |
+| Scikit-learn | Prétraitement et clustering |
+| Streamlit | Développement de l'interface web |
+| Plotly | Création des visualisations |
 
-## 9. Architecture du projet
+### 9.2 Organisation de l'interface
 
-Le projet est organisé en plusieurs modules :
+L'application est organisée en plusieurs sections :
 
-- `app.py` : application interactive Streamlit.
-- `src/data_loader.py` : chargement des données.
-- `src/clustering.py` : préparation des variables et application de K-Means.
-- `src/analyze.py` : analyse et génération des résultats.
-- `evaluation.py` : évaluation et comparaison des différentes valeurs de K.
-- `data/` : répertoire destiné aux données.
-- `outputs/` : répertoire destiné aux résultats et graphiques.
-- `requirements.txt` : dépendances nécessaires à l'exécution.
+1. **Présentation :** description du projet et des algorithmes.
+2. **Importation :** chargement des fichiers Mathématiques et Portugais.
+3. **Vue générale :** affichage du nombre d'étudiants et des variables.
+4. **Exploration :** aperçu des données, statistiques descriptives et valeurs manquantes.
+5. **Paramètres :** configuration des algorithmes.
+6. **Analyse :** exécution des trois algorithmes.
+7. **Comparaison :** affichage des métriques d'évaluation.
+8. **Profils :** analyse des caractéristiques moyennes des clusters.
+9. **Visualisation :** PCA, distribution des groupes et analyse des notes.
+10. **Téléchargement :** exportation des résultats au format CSV.
+11. **Conclusion :** résumé des objectifs et des observations.
 
-## 10. Interface de l'application
+### 9.3 Fonctionnement général
 
-L'application Student Insights est développée avec Streamlit.
+Le fonctionnement de l'application suit les étapes suivantes :
 
-Elle permet de présenter les données des étudiants, d'effectuer la segmentation et de visualiser les résultats obtenus.
+1. L'utilisateur importe les deux fichiers CSV ou utilise les fichiers présents dans le dossier `data/`.
+2. L'application vérifie les colonnes nécessaires.
+3. Les données sont explorées et prétraitées.
+4. Les variables sont standardisées.
+5. Les trois algorithmes sont exécutés sur chaque dataset.
+6. Les métriques sont calculées.
+7. Les résultats sont présentés sous forme de tableaux et de graphiques.
+8. L'utilisateur peut télécharger les résultats.
 
-L'utilisateur peut notamment exploiter les résultats de clustering et consulter les profils identifiés.
+## 10. Structure du projet
 
-**Captures d'écran à ajouter :**
+L'organisation des fichiers est la suivante :
 
-- Capture 1 : page principale du dashboard.
-- Capture 2 : répartition des étudiants par cluster.
-- Capture 3 : visualisation des profils des clusters.
-- Capture 4 : résultats de l'évaluation du modèle.
+```text
+Student_Insights_DataMining/
+│
+├── app.py
+├── evaluation.py
+├── requirements.txt
+├── README.md
+├── RAPPORT_PROJET.md
+├── .gitignore
+│
+├── data/
+│   ├── student-mat.csv
+│   ├── student-por.csv
+│   └── README.md
+│
+├── src/
+│   ├── data_loader.py
+│   ├── clustering.py
+│   └── analyze.py
+│
+└── outputs/
+    └── README.md
+```
 
-*Les captures doivent être ajoutées après vérification de leur affichage réel dans l'application.*
+Le fichier principal `app.py` contient le code de l'application Streamlit.
+
+Le dossier `data/` contient les datasets utilisés.
+
+Le fichier `requirements.txt` contient les bibliothèques Python nécessaires à l'exécution.
+
+L'environnement virtuel `venv/` n'est pas publié sur GitHub. Il peut être recréé à partir du fichier `requirements.txt`.
 
 ## 11. Limites du projet
 
-Malgré les résultats obtenus, notre travail présente certaines limites :
+Malgré les fonctionnalités développées, certaines limites doivent être prises en compte :
 
-- Les scores de séparation indiquent que les clusters ne sont pas parfaitement distincts.
-- Le choix de K = 3 privilégie l'interprétation de trois profils plutôt que le meilleur Silhouette Score.
-- Les résultats dépendent des variables sélectionnées et de la normalisation.
-- Le jeu de données concerne des étudiants d'un contexte scolaire particulier ; les résultats ne sont pas nécessairement généralisables à tous les établissements.
-- Les profils identifiés ne permettent pas, à eux seuls, de prédire la réussite individuelle d'un étudiant.
+- Les résultats dépendent des variables sélectionnées.
+- La standardisation influence les distances entre les observations.
+- Le choix du nombre de clusters peut modifier les résultats de K-Means et Agglomerative.
+- DBSCAN est sensible aux paramètres `eps` et `min_samples`.
+- Les clusters ne représentent pas des catégories scolaires officielles.
+- Les données utilisées ne représentent pas nécessairement tous les profils d'étudiants.
+- Les résultats du clustering ne permettent pas de conclure à une relation de causalité entre les habitudes personnelles et les résultats scolaires.
 
-## 12. Perspectives
+Les scores d'évaluation doivent être interprétés avec prudence, car une bonne valeur numérique ne garantit pas toujours des groupes faciles à interpréter.
+
+## 12. Perspectives d'amélioration
 
 Plusieurs améliorations peuvent être envisagées :
 
-- Tester d'autres algorithmes de clustering comme DBSCAN ou le clustering hiérarchique.
-- Comparer différentes sélections de variables.
-- Améliorer la visualisation des groupes.
-- Ajouter des analyses statistiques plus approfondies.
-- Étudier l'évolution des performances des étudiants.
+- Ajouter la méthode du coude (Elbow Method) pour aider à choisir K.
+- Ajouter une visualisation du dendrogramme pour le clustering hiérarchique.
+- Tester différentes valeurs de paramètres pour DBSCAN.
+- Ajouter d'autres techniques de réduction de dimension.
+- Améliorer l'interprétation automatique des profils.
+- Ajouter de nouvelles visualisations interactives.
+- Comparer les résultats obtenus sur d'autres datasets éducatifs.
 
-## 13. Conclusion
+## 13. Conclusion générale
 
-Dans ce mini-projet, nous avons développé une application d'analyse et de segmentation des étudiants en utilisant les techniques de Data Mining.
+Dans ce mini-projet, nous avons développé une application interactive appelée **Student Insights**, destinée à l'exploration et à la segmentation des profils étudiants.
 
-À partir du jeu de données Student Performance, nous avons réalisé les différentes étapes du processus : exploration, prétraitement, normalisation, clustering et évaluation.
+Nous avons utilisé deux datasets concernant les performances en mathématiques et en portugais.
 
-L'application de K-Means a permis d'identifier trois groupes présentant des moyennes de résultats différentes : résultats intermédiaires, résultats élevés et profil à accompagner.
+Après une phase d'exploration et de prétraitement, nous avons appliqué trois algorithmes de clustering : K-Means, Agglomerative Clustering et DBSCAN.
 
-Les indicateurs d'évaluation montrent cependant que la séparation des groupes reste limitée. Ce travail nous a permis de mettre en pratique un algorithme de clustering et de comprendre l'intérêt, mais aussi les limites, de l'analyse exploratoire des données éducatives.
+Nous avons ensuite comparé leurs résultats à l'aide des métriques Silhouette et Davies-Bouldin, puis visualisé les groupes avec PCA, des graphiques de distribution, des histogrammes et des Boxplots.
 
-**Student Insights constitue ainsi une première approche de l'exploitation des données éducatives pour mieux comprendre les profils des étudiants.**
+Ce projet nous a permis de mettre en pratique plusieurs notions importantes du Data Mining, notamment le prétraitement, la standardisation, le clustering, l'évaluation et la visualisation des données.
 
----
+Enfin, l'application offre une interface simple et interactive permettant d'explorer les données, de comparer les algorithmes et de mieux comprendre les différents profils d'étudiants.
 
-**Projet :** Student Insights – Analyse et segmentation des étudiants avec K-Means  
-**Domaine :** Data Mining / Éducation  
-**Année universitaire :** 2026–2027
+## 14. Références bibliographiques
+
+1. UCI Machine Learning Repository — Student Performance Dataset : https://archive.ics.uci.edu/dataset/320/student+performance
+2. Scikit-learn Documentation — Clustering : https://scikit-learn.org/stable/modules/clustering.html
+3. Scikit-learn Documentation — Preprocessing : https://scikit-learn.org/stable/modules/preprocessing.html
+4. Scikit-learn Documentation — PCA : https://scikit-learn.org/stable/modules/generated/sklearn.decomposition.PCA.html
+5. Streamlit Documentation : https://docs.streamlit.io/
+6. Plotly Python Documentation : https://plotly.com/python/
