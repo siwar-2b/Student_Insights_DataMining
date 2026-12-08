@@ -1,0 +1,1 @@
+Les fichiers de résultats sont générés par `python src/analyze.py` et ne sont pas versionnés dans Git.
