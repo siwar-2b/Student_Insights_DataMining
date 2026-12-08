@@ -31,7 +31,7 @@ Les principaux objectifs de ce projet sont :
 - Présenter les résultats dans une interface interactive.
 - Permettre le téléchargement des résultats au format CSV.
 
-L'objectif principal est de réaliser une segmentation exploratoire et non de prédire automatiquement la réussite ou l'échec d'un étudiant.
+L'objectif principal est de réaliser une segmentation exploratoire .
 
 ## 3. Présentation des datasets
 
