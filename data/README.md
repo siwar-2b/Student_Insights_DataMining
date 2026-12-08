@@ -1,0 +1,1 @@
+Le dataset brut est téléchargé automatiquement depuis l'UCI au premier lancement de l'application. Vous pouvez également déposer `student-mat.csv` dans ce dossier. Le fichier CSV utilise le séparateur point-virgule (`;`).
