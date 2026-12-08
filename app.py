@@ -3,18 +3,19 @@ import streamlit as st
 import pandas as pd
 import numpy as np
 import plotly.express as px
+
 from pathlib import Path
 
-from sklearn.impute import SimpleImputer
 from sklearn.preprocessing import StandardScaler
+from sklearn.impute import SimpleImputer
 from sklearn.cluster import KMeans, DBSCAN, AgglomerativeClustering
-from sklearn.metrics import silhouette_score, davies_bouldin_score
 from sklearn.decomposition import PCA
+from sklearn.metrics import silhouette_score, davies_bouldin_score
 
 
-# =====================================================
-# 1. CONFIGURATION
-# =====================================================
+# =========================================================
+# 1. CONFIGURATION DE L'APPLICATION
+# =========================================================
 
 st.set_page_config(
     page_title="Student Insights",
@@ -22,153 +23,384 @@ st.set_page_config(
     layout="wide"
 )
 
-BASE_DIR = Path(__file__).resolve().parent
-DATA_DIR = BASE_DIR / "data"
+FEATURES = [
+    "age", "Medu", "Fedu", "studytime",
+    "failures", "absences", "G1", "G2",
+    "G3", "health", "freetime", "goout"
+]
+
+DATA_DIR = Path("data")
+
+
+# =========================================================
+# 2. TITRE ET PRESENTATION
+# =========================================================
 
 st.title("🎓 Student Insights")
-st.subheader("Segmentation des profils étudiants avec Machine Learning")
 
-st.write("""
-Cette application analyse les profils des étudiants avec trois algorithmes
-de clustering : K-Means, DBSCAN et Clustering hiérarchique.
+st.subheader(
+    "Segmentation et analyse des profils étudiants avec le Data Mining"
+)
 
-Elle permet également de comparer les résultats des datasets
-Mathématiques et Portugais.
+st.markdown("""
+Bienvenue dans **Student Insights** !
+
+Cette application utilise trois algorithmes de clustering
+pour analyser et segmenter les profils des étudiants :
+
+- **K-Means :** regroupe les étudiants en un nombre défini
+  de clusters selon leurs ressemblances.
+- **Agglomerative Clustering :** construit des groupes
+  hiérarchiques en fusionnant progressivement les profils proches.
+- **DBSCAN :** détecte des groupes selon la densité des données
+  et identifie les points considérés comme du bruit.
+
+L'objectif est de découvrir les différents profils des étudiants
+à partir de leurs caractéristiques scolaires et personnelles,
+puis de comparer les résultats obtenus avec les trois algorithmes.
 """)
 
+st.info(
+    "Ce projet réalise une segmentation exploratoire. "
+    
+)
 
-# =====================================================
-# 2. CHARGEMENT DES DONNEES
-# =====================================================
 
-@st.cache_data
-def load_data(file_path):
-    if not file_path.exists():
+# =========================================================
+# 3. PRESENTATION DES ALGORITHMES
+# =========================================================
+
+st.header("🧠 Les algorithmes utilisés")
+
+col1, col2, col3 = st.columns(3)
+
+with col1:
+    with st.container(border=True):
+        st.subheader("🔵 K-Means")
+        st.write("""
+        **Principe :**
+        - Nombre de clusters fixé à l'avance.
+        - Calcul des centroïdes.
+        - Regroupement des étudiants selon leur proximité.
+        """)
+        st.caption("Algorithme de partitionnement")
+
+with col2:
+    with st.container(border=True):
+        st.subheader("🟢 Agglomerative")
+        st.write("""
+        **Principe :**
+        - Chaque étudiant commence dans un groupe individuel.
+        - Les groupes proches sont progressivement fusionnés.
+        - Construction d'une segmentation hiérarchique.
+        """)
+        st.caption("Clustering hiérarchique")
+
+with col3:
+    with st.container(border=True):
+        st.subheader("🟠 DBSCAN")
+        st.write("""
+        **Principe :**
+        - Recherche des zones de forte densité.
+        - Détection automatique des groupes.
+        - Identification des points de bruit.
+        """)
+        st.caption("Clustering basé sur la densité")
+
+
+# =========================================================
+# 4. FONCTIONS DE CHARGEMENT DES DONNEES
+# =========================================================
+
+def read_csv_file(uploaded_file):
+
+    try:
+        return pd.read_csv(uploaded_file, sep=";")
+    except Exception:
+        uploaded_file.seek(0)
+        return pd.read_csv(uploaded_file)
+
+
+def load_default_file(filename):
+
+    path = DATA_DIR / filename
+
+    if not path.exists():
         return None
 
     try:
-        df = pd.read_csv(file_path, sep=";")
-
-        if len(df.columns) == 1:
-            df = pd.read_csv(file_path)
-
-        return df
-
-    except Exception as e:
-        st.error(f"Erreur de lecture : {e}")
-        return None
+        return pd.read_csv(path, sep=";")
+    except Exception:
+        return pd.read_csv(path)
 
 
-math_df = load_data(DATA_DIR / "student-mat.csv")
-por_df = load_data(DATA_DIR / "student-por.csv")
+# =========================================================
+# 5. IMPORTATION DES DATASETS
+# =========================================================
 
+st.header("📂 Importation des datasets")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    with st.container(border=True):
+        st.subheader("📘 Mathématiques")
+
+        uploaded_math = st.file_uploader(
+            "Importer student-mat.csv",
+            type=["csv"],
+            key="math_upload"
+        )
+
+with col2:
+    with st.container(border=True):
+        st.subheader("📗 Portugais")
+
+        uploaded_por = st.file_uploader(
+            "Importer student-por.csv",
+            type=["csv"],
+            key="por_upload"
+        )
+
+
+# Chargement du dataset Mathématiques
+if uploaded_math is not None:
+    math_df = read_csv_file(uploaded_math)
+else:
+    math_df = load_default_file("student-mat.csv")
+
+
+# Chargement du dataset Portugais
+if uploaded_por is not None:
+    por_df = read_csv_file(uploaded_por)
+else:
+    por_df = load_default_file("student-por.csv")
+
+
+# Vérification des fichiers
 if math_df is None or por_df is None:
-    st.error(
-        "Vérifie la présence de student-mat.csv et student-por.csv "
-        "dans le dossier data."
-    )
+
+    st.warning("""
+    Les deux datasets sont nécessaires.
+
+    Importez les fichiers CSV ci-dessus ou placez-les dans le dossier data/ :
+    - student-mat.csv
+    - student-por.csv
+    """)
+
     st.stop()
 
 
-# =====================================================
-# 3. VARIABLES UTILISEES
-# =====================================================
+# Vérification des colonnes nécessaires
+for name, df in [
+    ("Mathématiques", math_df),
+    ("Portugais", por_df)
+]:
 
-FEATURES = [
-    "age",
-    "Medu",
-    "Fedu",
-    "studytime",
-    "failures",
-    "absences",
-    "G1",
-    "G2",
-    "G3",
-    "health",
-    "freetime",
-    "goout"
-]
-
-
-# =====================================================
-# 4. PRETRAITEMENT
-# =====================================================
-
-def prepare_data(df):
-
-    missing = [col for col in FEATURES if col not in df.columns]
+    missing = [
+        col for col in FEATURES
+        if col not in df.columns
+    ]
 
     if missing:
-        raise ValueError(f"Variables manquantes : {missing}")
+        st.error(
+            f"Colonnes manquantes dans {name} : {missing}"
+        )
+        st.stop()
+
+
+st.success("Les deux datasets ont été chargés correctement.")
+
+
+# =========================================================
+# 6. INFORMATIONS GENERALES DES DATASETS
+# =========================================================
+
+st.header("📌 Vue générale des données")
+
+col1, col2, col3, col4 = st.columns(4)
+
+col1.metric(
+    "Étudiants en Mathématiques",
+    len(math_df)
+)
+
+col2.metric(
+    "Étudiants en Portugais",
+    len(por_df)
+)
+
+col3.metric(
+    "Variables sélectionnées",
+    len(FEATURES)
+)
+
+col4.metric(
+    "Datasets chargés",
+    "2 / 2"
+)
+
+
+# =========================================================
+# 7. EXPLORATION DES DONNEES
+# =========================================================
+
+st.header("🔍 Exploration des données")
+
+tab_math, tab_por = st.tabs([
+    "📘 Mathématiques",
+    "📗 Portugais"
+])
+
+
+def show_data_exploration(df, name):
+
+    st.subheader(f"Exploration du dataset {name}")
+
+    col1, col2, col3 = st.columns(3)
+
+    col1.metric(
+        "Nombre d'étudiants",
+        len(df)
+    )
+
+    col2.metric(
+        "Nombre de variables",
+        len(df.columns)
+    )
+
+    col3.metric(
+        "Valeurs manquantes",
+        int(df.isna().sum().sum())
+    )
+
+    st.markdown("#### Aperçu des données")
+
+    st.dataframe(
+        df.head(10),
+        use_container_width=True
+    )
+
+    with st.expander("📊 Statistiques descriptives"):
+
+        st.dataframe(
+            df[FEATURES].describe().round(2),
+            use_container_width=True
+        )
+
+    with st.expander("🔎 Vérification des valeurs manquantes"):
+
+        missing_df = df.isna().sum().reset_index()
+
+        missing_df.columns = [
+            "Variable",
+            "Valeurs manquantes"
+        ]
+
+        st.dataframe(
+            missing_df,
+            use_container_width=True
+        )
+
+
+with tab_math:
+    show_data_exploration(
+        math_df,
+        "Mathématiques"
+    )
+
+with tab_por:
+    show_data_exploration(
+        por_df,
+        "Portugais"
+    )
+
+
+# =========================================================
+# 8. PARAMETRES DES ALGORITHMES
+# =========================================================
+
+st.sidebar.title("⚙️ Paramètres")
+
+st.sidebar.markdown("### K-Means et Agglomerative")
+
+k = st.sidebar.slider(
+    "Nombre de clusters (K)",
+    min_value=2,
+    max_value=8,
+    value=3
+)
+
+st.sidebar.markdown("### DBSCAN")
+
+eps = st.sidebar.slider(
+    "Epsilon (eps)",
+    min_value=0.1,
+    max_value=5.0,
+    value=1.5,
+    step=0.1
+)
+
+min_samples = st.sidebar.slider(
+    "Min Samples",
+    min_value=2,
+    max_value=20,
+    value=5
+)
+
+st.sidebar.caption("""
+K contrôle le nombre de groupes pour K-Means
+et Agglomerative.
+
+Epsilon et Min Samples contrôlent la densité
+utilisée par DBSCAN.
+""")
+
+
+# =========================================================
+# 9. PRETRAITEMENT DES DONNEES
+# =========================================================
+
+def preprocess_data(df):
 
     X = df[FEATURES].copy()
 
-    X = X.apply(pd.to_numeric, errors="coerce")
-    X = X.replace([np.inf, -np.inf], np.nan)
-    X = X.dropna(axis=1, how="all")
+    # Conversion en valeurs numériques
+    X = X.apply(
+        pd.to_numeric,
+        errors="coerce"
+    )
 
-    if X.empty:
-        raise ValueError("Aucune variable exploitable.")
+    # Remplacement des valeurs infinies
+    X = X.replace(
+        [np.inf, -np.inf],
+        np.nan
+    )
 
-    imputer = SimpleImputer(strategy="median")
+    # Remplacement des valeurs manquantes
+    imputer = SimpleImputer(
+        strategy="median"
+    )
+
     X_imputed = imputer.fit_transform(X)
 
+    # Standardisation
     scaler = StandardScaler()
-    X_scaled = scaler.fit_transform(X_imputed)
+
+    X_scaled = scaler.fit_transform(
+        X_imputed
+    )
 
     return X_scaled
 
 
-# =====================================================
-# 5. EVALUATION DES ALGORITHMES
-# =====================================================
+# =========================================================
+# 10. APPLICATION DES TROIS ALGORITHMES
+# =========================================================
 
-def evaluate_clustering(X_scaled, labels):
+def run_algorithms(df):
 
-    labels = np.asarray(labels)
-
-    # DBSCAN utilise -1 pour identifier le bruit.
-    # On exclut ces points pour évaluer la séparation des groupes.
-    valid_mask = labels != -1
-
-    X_valid = X_scaled[valid_mask]
-    labels_valid = labels[valid_mask]
-
-    number_clusters = len(np.unique(labels_valid))
-    number_noise = int(np.sum(labels == -1))
-
-    silhouette = np.nan
-    davies_bouldin = np.nan
-
-    # Les métriques nécessitent au moins deux clusters
-    # et moins de clusters que de points.
-    if (
-        number_clusters >= 2
-        and len(labels_valid) > number_clusters
-    ):
-        silhouette = silhouette_score(
-            X_valid,
-            labels_valid
-        )
-
-        davies_bouldin = davies_bouldin_score(
-            X_valid,
-            labels_valid
-        )
-
-    return {
-        "Nombre de clusters": number_clusters,
-        "Points de bruit": number_noise,
-        "Silhouette Score": silhouette,
-        "Davies-Bouldin Score": davies_bouldin
-    }
-
-
-# =====================================================
-# 6. APPLICATION DES TROIS ALGORITHMES
-# =====================================================
-
-def run_algorithms(X_scaled, k, eps, min_samples):
+    X_scaled = preprocess_data(df)
 
     results = {}
 
@@ -179,7 +411,18 @@ def run_algorithms(X_scaled, k, eps, min_samples):
         n_init=10
     )
 
-    results["K-Means"] = kmeans.fit_predict(X_scaled)
+    results["K-Means"] = (
+        kmeans.fit_predict(X_scaled)
+    )
+
+    # AGGLOMERATIVE
+    agglomerative = AgglomerativeClustering(
+        n_clusters=k
+    )
+
+    results["Agglomerative"] = (
+        agglomerative.fit_predict(X_scaled)
+    )
 
     # DBSCAN
     dbscan = DBSCAN(
@@ -187,237 +430,228 @@ def run_algorithms(X_scaled, k, eps, min_samples):
         min_samples=min_samples
     )
 
-    results["DBSCAN"] = dbscan.fit_predict(X_scaled)
-
-    # CLUSTERING HIERARCHIQUE
-    hierarchical = AgglomerativeClustering(
-        n_clusters=k,
-        linkage="ward"
+    results["DBSCAN"] = (
+        dbscan.fit_predict(X_scaled)
     )
 
-    results["Hiérarchique"] = hierarchical.fit_predict(X_scaled)
-
-    return results
+    return X_scaled, results
 
 
-# =====================================================
-# 7. PROFILS DES CLUSTERS K-MEANS
-# =====================================================
+# =========================================================
+# 11. EXECUTION DES ANALYSES
+# =========================================================
 
-def create_profiles(df, labels):
+st.header("🔬 Analyse et clustering")
 
-    result = df.copy()
-    result["Cluster"] = labels
+try:
 
-    profile_columns = [
-        col for col in [
-            "G1", "G2", "G3",
-            "studytime", "absences",
-            "failures", "age"
-        ]
-        if col in result.columns
-    ]
-
-    profiles = result.groupby("Cluster").agg(
-        Nombre_etudiants=("Cluster", "count"),
-        **{
-            col: (col, "mean")
-            for col in profile_columns
-        }
-    ).reset_index()
-
-    return result, profiles
-
-
-# =====================================================
-# 8. ANALYSE COMPLETE D'UN DATASET
-# =====================================================
-
-def analyze_dataset(df, k, eps, min_samples):
-
-    X_scaled = prepare_data(df)
-
-    labels_dict = run_algorithms(
-        X_scaled,
-        k,
-        eps,
-        min_samples
+    math_scaled, math_results = run_algorithms(
+        math_df
     )
 
-    metrics = {}
+    por_scaled, por_results = run_algorithms(
+        por_df
+    )
 
-    for algorithm, labels in labels_dict.items():
-        metrics[algorithm] = evaluate_clustering(
+except Exception as e:
+
+    st.error(
+        f"Erreur pendant l'analyse : {e}"
+    )
+
+    st.stop()
+
+
+st.success(
+    "Les trois algorithmes ont été exécutés sur les deux datasets."
+)
+
+
+# =========================================================
+# 12. METRIQUES D'EVALUATION
+# =========================================================
+
+def calculate_metrics(X_scaled, labels):
+
+    labels = np.array(labels)
+
+    unique_labels = set(labels)
+
+    n_clusters = len(
+        unique_labels - {-1}
+    )
+
+    n_noise = int(
+        np.sum(labels == -1)
+    )
+
+    # Exclusion du bruit pour DBSCAN
+    if -1 in unique_labels:
+
+        mask = labels != -1
+
+        X_eval = X_scaled[mask]
+
+        labels_eval = labels[mask]
+
+    else:
+
+        X_eval = X_scaled
+
+        labels_eval = labels
+
+    if (
+        len(set(labels_eval)) < 2
+        or len(set(labels_eval)) >= len(labels_eval)
+    ):
+
+        silhouette = np.nan
+        davies = np.nan
+
+    else:
+
+        silhouette = silhouette_score(
+            X_eval,
+            labels_eval
+        )
+
+        davies = davies_bouldin_score(
+            X_eval,
+            labels_eval
+        )
+
+    return {
+        "Nombre de clusters": n_clusters,
+        "Points bruit": n_noise,
+        "Silhouette": silhouette,
+        "Davies-Bouldin": davies
+    }
+
+
+def create_metrics_table(X_scaled, results):
+
+    rows = []
+
+    for algorithm, labels in results.items():
+
+        metrics = calculate_metrics(
             X_scaled,
             labels
         )
 
-    # Préparation des résultats
-    result_df = df.copy()
-
-    for algorithm, labels in labels_dict.items():
-        result_df[f"Cluster_{algorithm}"] = labels
-
-    # La colonne Cluster conserve les résultats K-Means
-    result_df["Cluster"] = labels_dict["K-Means"]
-
-    # Profils basés sur K-Means
-    _, profiles = create_profiles(
-        df,
-        labels_dict["K-Means"]
-    )
-
-    # PCA pour visualiser les mêmes données
-    pca = PCA(n_components=2)
-    X_pca = pca.fit_transform(X_scaled)
-
-    pca_df = pd.DataFrame({
-        "PC1": X_pca[:, 0],
-        "PC2": X_pca[:, 1]
-    })
-
-    pca_df["K-Means"] = labels_dict["K-Means"].astype(str)
-    pca_df["DBSCAN"] = [
-        "Bruit" if x == -1 else str(x)
-        for x in labels_dict["DBSCAN"]
-    ]
-    pca_df["Hiérarchique"] = (
-        labels_dict["Hiérarchique"].astype(str)
-    )
-
-    variance = pca.explained_variance_ratio_ * 100
-
-    return {
-        "data": result_df,
-        "scaled": X_scaled,
-        "labels": labels_dict,
-        "metrics": metrics,
-        "profiles": profiles,
-        "pca": pca_df,
-        "variance": variance
-    }
-
-
-# =====================================================
-# 9. PARAMETRES DANS LA BARRE LATERALE
-# =====================================================
-
-st.sidebar.header("⚙️ Paramètres du clustering")
-
-k = st.sidebar.slider(
-    "Nombre de clusters K",
-    min_value=2,
-    max_value=8,
-    value=3
-)
-
-st.sidebar.divider()
-
-st.sidebar.subheader("Paramètres DBSCAN")
-
-eps = st.sidebar.slider(
-    "Epsilon (eps)",
-    min_value=0.1,
-    max_value=3.0,
-    value=1.5,
-    step=0.1
-)
-
-min_samples = st.sidebar.slider(
-    "Nombre minimum de points",
-    min_value=2,
-    max_value=15,
-    value=5
-)
-
-st.sidebar.info("""
-K contrôle le nombre de groupes de K-Means et du clustering hiérarchique.
-
-Eps et Min Samples contrôlent la détection des groupes avec DBSCAN.
-""")
-
-
-# =====================================================
-# 10. EXECUTION DES ANALYSES
-# =====================================================
-
-try:
-    math_analysis = analyze_dataset(
-        math_df, k, eps, min_samples
-    )
-
-    por_analysis = analyze_dataset(
-        por_df, k, eps, min_samples
-    )
-
-except Exception as e:
-    st.error(f"Erreur pendant l'analyse : {e}")
-    st.stop()
-
-
-# =====================================================
-# 11. COMPARAISON DES DATASETS
-# =====================================================
-
-st.header("📊 Comparaison des datasets")
-
-comparison = pd.DataFrame({
-    "Indicateur": [
-        "Nombre d'étudiants",
-        "Nombre de clusters K-Means",
-        "Silhouette K-Means",
-        "Silhouette DBSCAN",
-        "Silhouette Hiérarchique"
-    ],
-    "Mathématiques": [
-        len(math_df),
-        math_analysis["metrics"]["K-Means"]["Nombre de clusters"],
-        math_analysis["metrics"]["K-Means"]["Silhouette Score"],
-        math_analysis["metrics"]["DBSCAN"]["Silhouette Score"],
-        math_analysis["metrics"]["Hiérarchique"]["Silhouette Score"]
-    ],
-    "Portugais": [
-        len(por_df),
-        por_analysis["metrics"]["K-Means"]["Nombre de clusters"],
-        por_analysis["metrics"]["K-Means"]["Silhouette Score"],
-        por_analysis["metrics"]["DBSCAN"]["Silhouette Score"],
-        por_analysis["metrics"]["Hiérarchique"]["Silhouette Score"]
-    ]
-})
-
-st.dataframe(
-    comparison.round(3),
-    use_container_width=True,
-    hide_index=True
-)
-
-
-# =====================================================
-# 12. COMPARAISON DES TROIS ALGORITHMES
-# =====================================================
-
-st.header("🤖 Comparaison des algorithmes")
-
-st.write("""
-Nous comparons les trois algorithmes avec les mêmes variables
-et les mêmes données standardisées.
-""")
-
-def metrics_dataframe(analysis):
-
-    rows = []
-
-    for algorithm, values in analysis["metrics"].items():
-
         rows.append({
             "Algorithme": algorithm,
-            "Nombre de clusters": values["Nombre de clusters"],
-            "Points de bruit": values["Points de bruit"],
-            "Silhouette Score": values["Silhouette Score"],
-            "Davies-Bouldin Score": values["Davies-Bouldin Score"]
+            **metrics
         })
 
     return pd.DataFrame(rows)
+
+
+# =========================================================
+# 13. COMPARAISON DES ALGORITHMES
+# =========================================================
+
+st.header("📊 Comparaison des algorithmes")
+
+st.markdown("""
+Nous utilisons deux indicateurs pour évaluer la qualité
+des clusters :
+
+- **Silhouette :** mesure la cohésion des groupes et leur séparation.
+  Une valeur élevée est généralement préférable.
+- **Davies-Bouldin :** mesure la similarité entre les clusters.
+  Une valeur faible est généralement préférable.
+""")
+
+tab_math, tab_por = st.tabs([
+    "📘 Mathématiques",
+    "📗 Portugais"
+])
+
+with tab_math:
+
+    math_metrics = create_metrics_table(
+        math_scaled,
+        math_results
+    )
+
+    st.dataframe(
+        math_metrics,
+        use_container_width=True
+    )
+
+    fig = px.bar(
+        math_metrics,
+        x="Algorithme",
+        y="Silhouette",
+        color="Algorithme",
+        title="Comparaison du score Silhouette - Mathématiques"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+with tab_por:
+
+    por_metrics = create_metrics_table(
+        por_scaled,
+        por_results
+    )
+
+    st.dataframe(
+        por_metrics,
+        use_container_width=True
+    )
+
+    fig = px.bar(
+        por_metrics,
+        x="Algorithme",
+        y="Silhouette",
+        color="Algorithme",
+        title="Comparaison du score Silhouette - Portugais"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+
+# =========================================================
+# 14. PROFILS DES CLUSTERS
+# =========================================================
+
+st.header("👥 Profils des étudiants")
+
+st.write("""
+Cette section présente les caractéristiques moyennes
+des étudiants appartenant à chaque cluster.
+""")
+
+
+def create_profiles(df, labels):
+
+    data = df[FEATURES].copy()
+
+    data["Cluster"] = labels
+
+    profiles = data.groupby(
+        "Cluster"
+    ).mean(
+        numeric_only=True
+    ).round(2)
+
+    counts = data["Cluster"].value_counts().sort_index()
+
+    profiles.insert(
+        0,
+        "Nombre d'étudiants",
+        counts
+    )
+
+    return profiles
 
 
 tab_math, tab_por = st.tabs([
@@ -425,320 +659,390 @@ tab_math, tab_por = st.tabs([
     "📗 Portugais"
 ])
 
-for tab, analysis, dataset_name in [
-    (tab_math, math_analysis, "Mathématiques"),
-    (tab_por, por_analysis, "Portugais")
-]:
+with tab_math:
 
-    with tab:
+    selected_math = st.selectbox(
+        "Choisir un algorithme - Mathématiques",
+        list(math_results.keys()),
+        key="math_profile"
+    )
 
-        st.subheader(
-            f"Résultats des algorithmes - {dataset_name}"
-        )
+    math_profiles = create_profiles(
+        math_df,
+        math_results[selected_math]
+    )
 
-        metrics_df = metrics_dataframe(analysis)
+    st.dataframe(
+        math_profiles,
+        use_container_width=True
+    )
 
-        st.dataframe(
-            metrics_df.round(3),
-            use_container_width=True,
-            hide_index=True
-        )
+with tab_por:
 
-        col1, col2 = st.columns(2)
+    selected_por = st.selectbox(
+        "Choisir un algorithme - Portugais",
+        list(por_results.keys()),
+        key="por_profile"
+    )
 
-        with col1:
+    por_profiles = create_profiles(
+        por_df,
+        por_results[selected_por]
+    )
 
-            fig_silhouette = px.bar(
-                metrics_df,
-                x="Algorithme",
-                y="Silhouette Score",
-                color="Algorithme",
-                title="Comparaison Silhouette Score",
-                text_auto=".3f"
-            )
-
-            st.plotly_chart(
-                fig_silhouette,
-                use_container_width=True
-            )
-
-        with col2:
-
-            fig_db = px.bar(
-                metrics_df,
-                x="Algorithme",
-                y="Davies-Bouldin Score",
-                color="Algorithme",
-                title="Comparaison Davies-Bouldin Score",
-                text_auto=".3f"
-            )
-
-            st.plotly_chart(
-                fig_db,
-                use_container_width=True
-            )
+    st.dataframe(
+        por_profiles,
+        use_container_width=True
+    )
 
 
-# =====================================================
-# 13. VISUALISATION PCA DES TROIS ALGORITHMES
-# =====================================================
+# =========================================================
+# 15. VISUALISATION PCA EN 2D
+# =========================================================
 
-st.header("🔵 Visualisation des clusters en 2D avec PCA")
+st.header("📈 Visualisation des clusters en 2D")
 
 st.write("""
-Chaque point représente un étudiant.
-La couleur représente le groupe attribué par l'algorithme sélectionné.
-Pour DBSCAN, les points isolés sont affichés comme du bruit.
+La PCA (Analyse en Composantes Principales) réduit
+les données à deux dimensions afin de visualiser
+les groupes d'étudiants.
 """)
 
-for tab, analysis, dataset_name in [
-    (tab_math, math_analysis, "Mathématiques"),
-    (tab_por, por_analysis, "Portugais")
-]:
 
-    with tab:
+def plot_pca(X_scaled, labels, title):
 
-        st.subheader(
-            f"Visualisation PCA - {dataset_name}"
-        )
+    pca = PCA(
+        n_components=2
+    )
 
-        pca_df = analysis["pca"]
+    components = pca.fit_transform(
+        X_scaled
+    )
 
-        algorithm_choice = st.selectbox(
-            "Choisir un algorithme",
-            ["K-Means", "DBSCAN", "Hiérarchique"],
-            key=f"pca_{dataset_name}"
-        )
+    pca_df = pd.DataFrame({
+        "Composante 1": components[:, 0],
+        "Composante 2": components[:, 1],
+        "Cluster": labels
+    })
 
-        fig_pca = px.scatter(
-            pca_df,
-            x="PC1",
-            y="PC2",
-            color=algorithm_choice,
-            title=f"{algorithm_choice} - {dataset_name}",
-            hover_data={
-                "PC1": ":.2f",
-                "PC2": ":.2f"
-            },
-            labels={
-                "PC1": "Composante principale 1",
-                "PC2": "Composante principale 2"
-            }
-        )
+    pca_df["Cluster"] = (
+        pca_df["Cluster"].astype(str)
+    )
 
-        fig_pca.update_traces(
-            marker=dict(size=7, opacity=0.7)
-        )
+    fig = px.scatter(
+        pca_df,
+        x="Composante 1",
+        y="Composante 2",
+        color="Cluster",
+        title=title,
+        opacity=0.7
+    )
 
-        st.plotly_chart(
-            fig_pca,
-            use_container_width=True
-        )
-
-        variance = analysis["variance"]
-
-        st.caption(
-            f"Variance expliquée par les deux axes : "
-            f"{variance.sum():.2f}% "
-            f"(PC1 : {variance[0]:.2f}% ; "
-            f"PC2 : {variance[1]:.2f}%)"
-        )
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
 
 
-# =====================================================
-# 14. REPARTITION DES CLUSTERS
-# =====================================================
-
-st.header("👥 Répartition des étudiants")
-
-distribution_rows = []
-
-for dataset_name, analysis in [
-    ("Mathématiques", math_analysis),
-    ("Portugais", por_analysis)
-]:
-
-    for algorithm, labels in analysis["labels"].items():
-
-        unique_labels, counts = np.unique(
-            labels,
-            return_counts=True
-        )
-
-        for label, count in zip(unique_labels, counts):
-
-            cluster_name = (
-                "Bruit" if label == -1
-                else f"Cluster {label}"
-            )
-
-            distribution_rows.append({
-                "Dataset": dataset_name,
-                "Algorithme": algorithm,
-                "Cluster": cluster_name,
-                "Nombre d'étudiants": count
-            })
-
-
-distribution_df = pd.DataFrame(distribution_rows)
-
-selected_algorithm = st.selectbox(
-    "Choisir l'algorithme pour la répartition",
-    ["K-Means", "DBSCAN", "Hiérarchique"]
-)
-
-filtered_distribution = distribution_df[
-    distribution_df["Algorithme"] == selected_algorithm
-]
-
-fig_distribution = px.bar(
-    filtered_distribution,
-    x="Cluster",
-    y="Nombre d'étudiants",
-    color="Dataset",
-    barmode="group",
-    title=f"Répartition des étudiants - {selected_algorithm}",
-    text_auto=True
-)
-
-st.plotly_chart(
-    fig_distribution,
-    use_container_width=True
-)
-
-
-# =====================================================
-# 15. PROFILS DES ETUDIANTS
-# =====================================================
-
-st.header("🔎 Analyse des profils des étudiants")
-
-profile_tab_math, profile_tab_por = st.tabs([
+tab_math, tab_por = st.tabs([
     "📘 Mathématiques",
     "📗 Portugais"
 ])
 
-for tab, analysis, dataset_name in [
-    (profile_tab_math, math_analysis, "Mathématiques"),
-    (profile_tab_por, por_analysis, "Portugais")
-]:
+with tab_math:
 
-    with tab:
+    selected_math_pca = st.selectbox(
+        "Algorithme - Mathématiques",
+        list(math_results.keys()),
+        key="math_pca"
+    )
 
-        st.subheader(
-            f"Profils K-Means - {dataset_name}"
-        )
+    plot_pca(
+        math_scaled,
+        math_results[selected_math_pca],
+        f"PCA - Mathématiques - {selected_math_pca}"
+    )
 
-        st.write("""
-        Ces profils sont calculés à partir des groupes obtenus
-        avec K-Means.
-        """)
+with tab_por:
 
-        st.dataframe(
-            analysis["profiles"].round(2),
-            use_container_width=True,
-            hide_index=True
-        )
+    selected_por_pca = st.selectbox(
+        "Algorithme - Portugais",
+        list(por_results.keys()),
+        key="por_pca"
+    )
 
-        result_df = analysis["data"]
-
-        if "G3" in result_df.columns:
-
-            grade_df = (
-                result_df.groupby("Cluster")["G3"]
-                .mean()
-                .reset_index()
-            )
-
-            grade_df["Cluster"] = (
-                grade_df["Cluster"].astype(str)
-            )
-
-            fig_grade = px.bar(
-                grade_df,
-                x="Cluster",
-                y="G3",
-                color="Cluster",
-                title=f"Moyenne des notes finales G3 - {dataset_name}",
-                text_auto=".2f"
-            )
-
-            st.plotly_chart(
-                fig_grade,
-                use_container_width=True
-            )
-
-        with st.expander("Afficher les données complètes"):
-
-            st.dataframe(
-                result_df,
-                use_container_width=True
-            )
+    plot_pca(
+        por_scaled,
+        por_results[selected_por_pca],
+        f"PCA - Portugais - {selected_por_pca}"
+    )
 
 
-# =====================================================
-# 16. TELECHARGEMENT DES RESULTATS
-# =====================================================
+# =========================================================
+# 16. DISTRIBUTION DES CLUSTERS
+# =========================================================
 
-st.header("⬇️ Télécharger les résultats")
+st.header("📊 Distribution des étudiants par cluster")
+
+
+def plot_distribution(results, selected_algorithm, title):
+
+    labels = results[selected_algorithm]
+
+    distribution = (
+        pd.Series(labels)
+        .value_counts()
+        .sort_index()
+    )
+
+    distribution_df = pd.DataFrame({
+        "Cluster": distribution.index.astype(str),
+        "Nombre d'étudiants": distribution.values
+    })
+
+    fig = px.bar(
+        distribution_df,
+        x="Cluster",
+        y="Nombre d'étudiants",
+        color="Cluster",
+        title=title,
+        text="Nombre d'étudiants"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+
+tab_math, tab_por = st.tabs([
+    "📘 Mathématiques",
+    "📗 Portugais"
+])
+
+with tab_math:
+
+    plot_distribution(
+        math_results,
+        selected_math,
+        f"Distribution Mathématiques - {selected_math}"
+    )
+
+with tab_por:
+
+    plot_distribution(
+        por_results,
+        selected_por,
+        f"Distribution Portugais - {selected_por}"
+    )
+
+
+# =========================================================
+# 17. ANALYSE DES NOTES FINALES
+# =========================================================
+
+st.header("📚 Analyse des notes finales")
+
+st.write("""
+La variable G3 représente la note finale de l'étudiant.
+L'histogramme permet d'observer la distribution des notes
+dans chaque dataset.
+""")
+
+
+tab_math, tab_por = st.tabs([
+    "📘 Mathématiques",
+    "📗 Portugais"
+])
+
+with tab_math:
+
+    fig = px.histogram(
+        math_df,
+        x="G3",
+        nbins=20,
+        title="Distribution des notes finales en Mathématiques",
+        labels={
+            "G3": "Note finale"
+        }
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+with tab_por:
+
+    fig = px.histogram(
+        por_df,
+        x="G3",
+        nbins=20,
+        title="Distribution des notes finales en Portugais",
+        labels={
+            "G3": "Note finale"
+        }
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+
+# =========================================================
+# 18. COMPARAISON DES PERFORMANCES PAR CLUSTER
+# =========================================================
+
+st.header("📊 Comparaison des performances par cluster")
+
+st.write("""
+Les Boxplots permettent de comparer la répartition
+des notes finales entre les différents groupes.
+""")
+
+
+tab_math, tab_por = st.tabs([
+    "📘 Mathématiques",
+    "📗 Portugais"
+])
+
+with tab_math:
+
+    math_plot_df = math_df.copy()
+
+    math_plot_df["Cluster"] = (
+        math_results[selected_math]
+    )
+
+    fig = px.box(
+        math_plot_df,
+        x="Cluster",
+        y="G3",
+        color="Cluster",
+        title=f"Notes finales par cluster - Mathématiques ({selected_math})"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+with tab_por:
+
+    por_plot_df = por_df.copy()
+
+    por_plot_df["Cluster"] = (
+        por_results[selected_por]
+    )
+
+    fig = px.box(
+        por_plot_df,
+        x="Cluster",
+        y="G3",
+        color="Cluster",
+        title=f"Notes finales par cluster - Portugais ({selected_por})"
+    )
+
+    st.plotly_chart(
+        fig,
+        use_container_width=True
+    )
+
+
+# =========================================================
+# 19. TELECHARGEMENT DES RESULTATS
+# =========================================================
+
+st.header("📥 Télécharger les résultats")
+
+st.write("""
+Téléchargez les datasets enrichis avec les étiquettes
+des clusters générées par les trois algorithmes.
+""")
+
+
+def create_download_df(df, results):
+
+    output = df.copy()
+
+    for algorithm, labels in results.items():
+
+        output[f"Cluster_{algorithm}"] = labels
+
+    return output
+
+
+math_output = create_download_df(
+    math_df,
+    math_results
+)
+
+por_output = create_download_df(
+    por_df,
+    por_results
+)
+
 
 col1, col2 = st.columns(2)
 
 with col1:
 
-    math_csv = math_analysis["data"].to_csv(
-        index=False
-    ).encode("utf-8")
-
     st.download_button(
-        "Télécharger les résultats Mathématiques",
-        data=math_csv,
-        file_name="student_math_clusters.csv",
+        label="📘 Télécharger Mathématiques",
+        data=math_output.to_csv(
+            index=False
+        ).encode("utf-8"),
+        file_name="math_clusters.csv",
         mime="text/csv"
     )
 
 with col2:
 
-    por_csv = por_analysis["data"].to_csv(
-        index=False
-    ).encode("utf-8")
-
     st.download_button(
-        "Télécharger les résultats Portugais",
-        data=por_csv,
-        file_name="student_por_clusters.csv",
+        label="📗 Télécharger Portugais",
+        data=por_output.to_csv(
+            index=False
+        ).encode("utf-8"),
+        file_name="portuguese_clusters.csv",
         mime="text/csv"
     )
 
 
-# =====================================================
-# 17. CONCLUSION
-# =====================================================
+# =========================================================
+# 20. CONCLUSION
+# =========================================================
 
-st.header("📝 Conclusion")
+st.header("💡 Conclusion générale")
 
-st.write("""
-Ce projet compare trois algorithmes de clustering :
-K-Means, DBSCAN et le clustering hiérarchique.
+st.markdown("""
+L'application **Student Insights** permet d'explorer
+et de segmenter les profils des étudiants à partir
+de leurs caractéristiques scolaires et personnelles.
 
-K-Means et le clustering hiérarchique utilisent un nombre de groupes
-défini par K. DBSCAN identifie les groupes selon la densité des données
-et peut détecter des étudiants isolés.
+Trois algorithmes de clustering ont été utilisés :
 
-Les métriques Silhouette et Davies-Bouldin permettent d'évaluer
-la séparation des groupes. La PCA facilite leur visualisation en 2D.
+1. K-Means
+2. Agglomerative Clustering
+3. DBSCAN
 
-Le meilleur résultat dépend des métriques obtenues et de
-l'interprétation des groupes.
-""")
+Les résultats sont analysés à travers plusieurs outils :
 
-st.info("""
-Les clusters représentent des profils exploratoires.
-Ils ne constituent pas une prédiction automatique de la réussite scolaire.
+- Les métriques Silhouette et Davies-Bouldin.
+- Les profils moyens des clusters.
+- La visualisation PCA en deux dimensions.
+- La distribution des étudiants par groupe.
+- L'analyse des notes finales.
+
+Cette approche permet de découvrir des groupes d'étudiants
+ayant des caractéristiques similaires et de comparer
+les comportements des différents algorithmes.
+
+
 """)
 
 st.divider()
 
 st.caption(
-    "Student Insights | Mini-projet Data Mining | 3ème année DNI | 2026"
+    "Student Insights | Mini-projet Data Mining | 3 DNI | 2026"
 )
